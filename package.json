@@ -1,0 +1,71 @@
+{
+  "name": "solokito",
+  "productName": "Solokito",
+  "version": "1.0.0",
+  "description": "Solokito: habla, juega, conecta.",
+  "homepage": "https://solokito.lovable.app",
+  "author": "SoloRoud <SoloRoud@users.noreply.github.com>",
+  "license": "UNLICENSED",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "es.solokito.app",
+    "productName": "Solokito",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": "nsis",
+      "artifactName": "Solokito-Windows.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "artifactName": "Solokito-Mac.${ext}",
+      "category": "public.app-category.social-networking",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Solokito usa el micrófono en las llamadas.",
+        "NSCameraUsageDescription": "Solokito usa la cámara en las videollamadas."
+      }
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "artifactName": "Solokito-Linux.${ext}",
+      "category": "Network",
+      "executableName": "solokito"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "SoloRoud",
+      "repo": "Solokito-app"
+    }
+  }
+}

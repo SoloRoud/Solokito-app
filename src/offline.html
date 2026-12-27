@@ -1,0 +1,6 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Solokito</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>body{margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0b1a14;color:#eee;font-family:system-ui,sans-serif}button{border:0;border-radius:8px;padding:10px 20px;background:#e83a3a;color:#fff;font-size:16px;cursor:pointer}</style></head>
+<body><h1>Sin conexión</h1><p>No se puede abrir Solokito. Se reintentará solo.</p><button id="r">Reintentar</button>
+<script>const u=new URLSearchParams(location.search).get("url");const go=()=>location.assign(u);document.getElementById("r").onclick=go;setTimeout(go,15000);</script></body></html>

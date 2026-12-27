@@ -1,0 +1,73 @@
+# Compila las apps y las publica en "Releases" con nombres fijos, que es lo que enlaza la web.
+name: Publicar apps
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "build/**", "android/**", "package.json", ".github/workflows/release.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: release
+
+jobs:
+  escritorio:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npx electron-builder --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            dist/Solokito-*.exe
+            dist/Solokito-*.dmg
+            dist/Solokito-*.AppImage
+            dist/Solokito-*.deb
+
+  android:
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Avisar si falta la firma
+        if: env.KEYSTORE_BASE64 == ''
+        run: echo "::warning::Faltan los secretos de firma; no se compila la app de Android."
+      - uses: actions/setup-java@v4
+        if: env.KEYSTORE_BASE64 != ''
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        if: env.KEYSTORE_BASE64 != ''
+        with: { gradle-version: "8.14.3" }
+      - name: Compilar APK
+        if: env.KEYSTORE_BASE64 != ''
+        run: |
+          echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/firma.p12"
+          KEYSTORE_FILE="$RUNNER_TEMP/firma.p12" VERSION_CODE="$GITHUB_RUN_NUMBER" gradle -p android assembleRelease
+          cp android/app/build/outputs/apk/release/app-release.apk Solokito-Android.apk
+      - uses: actions/upload-artifact@v4
+        if: env.KEYSTORE_BASE64 != ''
+        with: { name: android, path: Solokito-Android.apk }
+
+  publicar:
+    needs: [escritorio, android]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: salida, merge-multiple: true }
+      - name: Crear la versión
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$GITHUB_RUN_NUMBER" salida/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Solokito 1.0.$GITHUB_RUN_NUMBER" --notes "Instaladores de Solokito." --latest
