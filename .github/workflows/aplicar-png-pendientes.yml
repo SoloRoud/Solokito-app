@@ -23,17 +23,17 @@ jobs:
         run: |
           set -euo pipefail
           ZIP="$RUNNER_TEMP/Solokito-app-pendientes.zip"
-          gh release download temp-pendientes --repo "$GITHUB_REPOSITORY" \
-            --pattern "Solokito-app-pendientes.zip" --dir "$RUNNER_TEMP"
-
+          gh release download temp-pendientes --repo "$GITHUB_REPOSITORY" --pattern "Solokito-app-pendientes.zip" --dir "$RUNNER_TEMP"
           echo "b7dc13157acde9d94fefbb3454b4c7524e9e94c6eac9772817ac41bb94a4881f  $ZIP" | sha256sum --check
 
-          printf '%s\\n' \
-            "src/icon.png" \
-            "android/app/src/main/res/mipmap-xhdpi/ic_launcher.png" \
-            "android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png" \
-            "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" \
-            "build/icon.png" | sort > "$RUNNER_TEMP/expected.txt"
+          cat > "$RUNNER_TEMP/expected.txt" <<'EXPECTED'
+          src/icon.png
+          android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
+          android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+          android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          build/icon.png
+          EXPECTED
+          sort -o "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/expected.txt"
           unzip -Z1 "$ZIP" | sort > "$RUNNER_TEMP/actual.txt"
           diff -u "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/actual.txt"
 
@@ -50,7 +50,7 @@ jobs:
           ]
           for name in paths:
               data = Path(name).read_bytes()
-              if data[:8] != b"\\x89PNG\\r\\n\\x1a\\n":
+              if data[:8] != bytes([137, 80, 78, 71, 13, 10, 26, 10]):
                   raise SystemExit(f"PNG inválido: {name}")
               width, height = struct.unpack(">II", data[16:24])
               if not width or not height:
@@ -61,12 +61,7 @@ jobs:
       - name: Crear un único commit con los cinco archivos y retirar el workflow
         run: |
           set -euo pipefail
-          git add -- \
-            src/icon.png \
-            android/app/src/main/res/mipmap-xhdpi/ic_launcher.png \
-            android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png \
-            android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png \
-            build/icon.png
+          git add -- src/icon.png android/app/src/main/res/mipmap-xhdpi/ic_launcher.png android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png build/icon.png
           git rm -- .github/workflows/aplicar-png-pendientes.yml
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
