@@ -1,0 +1,79 @@
+name: Aplicar PNG pendientes (temporal)
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/aplicar-png-pendientes.yml"
+permissions:
+  contents: write
+
+jobs:
+  aplicar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validar y extraer los cinco PNG
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="$RUNNER_TEMP/Solokito-app-pendientes.zip"
+          gh release download temp-pendientes --repo "$GITHUB_REPOSITORY" \
+            --pattern "Solokito-app-pendientes.zip" --dir "$RUNNER_TEMP"
+
+          echo "b7dc13157acde9d94fefbb3454b4c7524e9e94c6eac9772817ac41bb94a4881f  $ZIP" | sha256sum --check
+
+          printf '%s\\n' \
+            "src/icon.png" \
+            "android/app/src/main/res/mipmap-xhdpi/ic_launcher.png" \
+            "android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png" \
+            "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" \
+            "build/icon.png" | sort > "$RUNNER_TEMP/expected.txt"
+          unzip -Z1 "$ZIP" | sort > "$RUNNER_TEMP/actual.txt"
+          diff -u "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/actual.txt"
+
+          unzip -q "$ZIP" -d .
+          python3 - <<'PY'
+          from pathlib import Path
+          import struct
+          paths = [
+              "src/icon.png",
+              "android/app/src/main/res/mipmap-xhdpi/ic_launcher.png",
+              "android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png",
+              "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+              "build/icon.png",
+          ]
+          for name in paths:
+              data = Path(name).read_bytes()
+              if data[:8] != b"\\x89PNG\\r\\n\\x1a\\n":
+                  raise SystemExit(f"PNG inválido: {name}")
+              width, height = struct.unpack(">II", data[16:24])
+              if not width or not height:
+                  raise SystemExit(f"Dimensiones inválidas: {name}")
+              print(f"OK {name}: {width}x{height}, {len(data)} bytes")
+          PY
+
+      - name: Crear un único commit con los cinco archivos y retirar el workflow
+        run: |
+          set -euo pipefail
+          git add -- \
+            src/icon.png \
+            android/app/src/main/res/mipmap-xhdpi/ic_launcher.png \
+            android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png \
+            android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png \
+            build/icon.png
+          git rm -- .github/workflows/aplicar-png-pendientes.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Add remaining Solokito app icons"
+          git push origin HEAD:main
+
+      - name: Eliminar el release temporal y su etiqueta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete temp-pendientes --cleanup-tag --yes --repo "$GITHUB_REPOSITORY"
